@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>手机封印射击（Demo）</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#7dd3fc;--muted:#9aa4b2;--good:#10b981;--bad:#ef4444}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Microsoft YaHei,Arial}
+    body{margin:0;background:linear-gradient(180deg,#071026 0%, #0f1724 100%);color:#e6eef6;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:28px}
+    .wrap{width:1100px;max-width:96%;display:grid;grid-template-columns:420px 1fr;gap:20px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border:1px solid rgba(255,255,255,0.04);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(3,7,18,0.6)}
+    h2{margin:0 0 10px 0;font-size:18px}
+
+    /* Left column */
+    .status{display:flex;flex-direction:column;gap:12px}
+    .big-bar{background:rgba(255,255,255,0.03);border-radius:10px;padding:8px}
+    .bar-wrap{display:flex;align-items:center;gap:12px}
+    .bar{flex:1;height:18px;background:rgba(255,255,255,0.04);border-radius:10px;overflow:hidden}
+    .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#60a5fa);width:0%;transition:width 600ms ease}
+    .small{font-size:13px;color:var(--muted)}
+
+    .today-card{display:flex;gap:12px;align-items:center}
+    .boss{width:120px;height:120px;border-radius:12px;background:linear-gradient(180deg,#16212b,#0b1216);display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.03)}
+    .boss .hp{font-weight:700;font-size:28px}
+    .boss .label{font-size:12px;color:var(--muted)}
+
+    .tasks{display:flex;flex-direction:column;gap:10px}
+    .task{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:rgba(255,255,255,0.01);border:1px solid rgba(255,255,255,0.02)}
+    .task .meta{display:flex;flex-direction:column}
+    .task .title{font-weight:600}
+    .task .sub{font-size:12px;color:var(--muted)}
+    .task button{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--accent);padding:6px 10px;border-radius:8px;cursor:pointer}
+
+    .panel{display:flex;flex-direction:column;gap:12px}
+
+    /* Right column */
+    .play-area{display:flex;flex-direction:column;gap:12px}
+    .stage{height:240px;border-radius:12px;background:linear-gradient(180deg,#071526,#071022);display:flex;align-items:center;justify-content:center;position:relative;border:1px solid rgba(255,255,255,0.03)}
+    .enemy{position:absolute;top:18px;right:18px;display:flex;flex-direction:column;align-items:flex-end}
+    .enemy .label{font-size:13px;color:var(--muted)}
+    .enemy .hpbar{width:260px;height:14px;background:rgba(255,255,255,0.04);border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.02)}
+    .enemy .hpbar > i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f97316,#f43f5e);transition:width 400ms}
+    .bullet-log{position:absolute;left:18px;bottom:18px;max-width:60%;font-size:13px;color:var(--muted);}
+
+    .controls{display:flex;gap:8px}
+    .controls button{padding:8px 12px;border-radius:8px;border:none;background:#0ea5a1;color:#061018;cursor:pointer;font-weight:600}
+    .muted-btn{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.03)}
+
+    .panel-stats{display:flex;gap:12px;align-items:center}
+    .stat{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;min-width:120px;text-align:center}
+    .stat .num{font-size:18px;font-weight:700}
+
+    footer.notes{margin-top:12px;color:var(--muted);font-size:13px}
+
+    /* small screens */
+    @media (max-width:880px){.wrap{grid-template-columns:1fr} .enemy .hpbar{width:200px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card status">
+      <h2>手机封印面板（周进度）</h2>
+      <div class="big-bar">
+        <div class="bar-wrap">
+          <div style="width:110px;font-size:13px;color:var(--muted)">本周解封</div>
+          <div class="bar"><i id="weekBar"></i></div>
+          <div class="small" id="weekInfo">0 / 320</div>
+        </div>
+      </div>
+
+      <div class="today-card">
+        <div class="boss">
+          <div class="hp" id="bossHP">60</div>
+          <div class="label">今日封印值</div>
+        </div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:700">今日任务</div>
+              <div class="small">完成紧急任务可直接削减封印。提前完成可得积分用于周末。</div>
+            </div>
+            <div class="small">今日可用手机：<strong id="todayPhone">0 分钟</strong></div>
+          </div>
+
+          <div style="margin-top:12px" class="tasks" id="taskList">
+            <!-- tasks injected by JS -->
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">今日积分获得</div>
+            <div style="font-weight:700" id="todayPoints">0</div>
+          </div>
+          <div>
+            <div class="small">周累计积分</div>
+            <div style="font-weight:700" id="weekPoints">0 / 25</div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="endDayBtn" class="muted-btn">结束今日（结算）</button>
+          <button id="nightRaidBtn" class="muted-btn">触发夜袭（模拟惩罚）</button>
+          <button id="resetBtn" class="muted-btn">重置周进度</button>
+        </div>
+
+        <footer class="notes">提示：这是一个单页交互 Demo。你可以标记任务完成、提前完成非紧急任务以获得积分并射击封印 Boss。</footer>
+      </div>
+    </div>
+
+    <div class="card play-area">
+      <h2>战斗区（表现化）</h2>
+      <div class="stage" id="stage">
+        <div style="text-align:center;opacity:0.85">
+          <div style="font-size:20px;font-weight:700">封印塔</div>
+          <div class="small">用任务来射击它，清空则今日解封</div>
+        </div>
+
+        <div class="enemy">
+          <div class="label">今日封印 Boss</div>
+          <div class="hpbar"><i id="enemyHPbar"></i></div>
+        </div>
+
+        <div class="bullet-log" id="log">日志：准备就绪</div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="panel-stats">
+          <div class="stat">
+            <div class="small">今日解封度</div>
+            <div class="num" id="todayCleared">0 / 60</div>
+          </div>
+          <div class="stat">
+            <div class="small">周解封累计</div>
+            <div class="num" id="weekCleared">0 / 320</div>
+          </div>
+          <div class="stat">
+            <div class="small">周末目标</div>
+            <div class="num" id="weekGoal">25 分</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="simulateAdvance" class="muted-btn">模拟提前完成 +3分</button>
+          <button id="applyPenalty" class="muted-btn">应用 -10% 周末时长惩罚</button>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    /* ======= Demo 数据模型 ======= */
+    const WEEK_TOTAL = 320;
+    const dayConfig = { hp: 60 };
+    let state = {
+      weekCleared: 0,
+      todayCleared: 0,
+      bossHP: dayConfig.hp,
+      todayPoints: 0,
+      weekPoints: 0,
+      tasks: [
+        { id:1,type:'emergency',title:'数学作业（当天）',desc:'必须完成以清除封印',value:30,done:false },
+        { id:2,type:'emergency',title:'倒垃圾（当天）',desc:'家庭任务',value:30,done:false },
+        { id:3,type:'non',title:'英语预习（提前）',desc:'提前完成可得积分',points:3,done:false },
+        { id:4,type:'non',title:'整理书桌（提前）',desc:'家务可补分',points:2,done:false }
+      ],
+      weekendPenaltyPct: 0
+    };
+
+    /* ======= Helpers ======= */
+    const $ = sel => document.querySelector(sel);
+    const fmt = n => (n|0);
+
+    function renderTasks(){
+      const container = $('#taskList'); container.innerHTML='';
+      state.tasks.forEach(t=>{
+        const el = document.createElement('div'); el.className='task';
+        const left = document.createElement('div'); left.className='meta';
+        left.innerHTML = `<div class=title>${t.title}</div><div class=sub>${t.desc}</div>`;
+        const right = document.createElement('div');
+        if(t.type==='emergency'){
+          right.innerHTML = `<div style="text-align:right"><div class=sub">削减：${t.value}HP</div><button data-id='${t.id}'>标记完成</button></div>`;
+        } else {
+          right.innerHTML = `<div style="text-align:right"><div class=sub">积分：${t.points}</div><button data-id='${t.id}'>提前完成</button></div>`;
+        }
+        el.appendChild(left); el.appendChild(right);
+        container.appendChild(el);
+      });
+
+      container.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',e=>{
+        const id = +btn.getAttribute('data-id'); handleTaskClick(id);
+      }));
+    }
+
+    function updateUI(){
+      $('#bossHP').textContent = state.bossHP;
+      $('#todayCleared').textContent = `${state.todayCleared} / ${dayConfig.hp}`;
+      $('#weekCleared').textContent = `${state.weekCleared} / ${WEEK_TOTAL}`;
+      $('#todayPoints').textContent = state.todayPoints;
+      $('#weekPoints').textContent = `${state.weekPoints} / 25`;
+      $('#todayPhone').textContent = (state.todayCleared>=dayConfig.hp)? '解锁' : '锁定';
+      $('#weekBar').style.width = (state.weekCleared / WEEK_TOTAL * 100) + '%';
+      $('#enemyHPbar').style.width = (state.bossHP / dayConfig.hp * 100) + '%';
+      $('#weekInfo').textContent = `${state.weekCleared} / ${WEEK_TOTAL}`;
+      $('#log').textContent = `日志：今日HP ${state.bossHP}，今日积分 ${state.todayPoints}，周积分 ${state.weekPoints}`;
+    }
+
+    function pushLog(msg){
+      const log = $('#log');
+      log.textContent = `日志：${msg}`;
+      setTimeout(()=>{ updateUI(); }, 10);
+    }
+
+    /* ======= 任务交互 ======= */
+    function handleTaskClick(id){
+      const t = state.tasks.find(x=>x.id===id);
+      if(!t) return;
+      if(t.type==='emergency'){
+        if(t.done){ pushLog('该紧急任务已完成'); return; }
+        // 完成紧急任务：直接削减HP
+        t.done = true;
+        const dmg = t.value;
+        state.todayCleared += dmg;
+        state.bossHP = Math.max(0, state.bossHP - dmg);
+        state.weekCleared += dmg;
+        pushLog(`完成紧急任务：${t.title}，造成 -${dmg} HP`);
+        if(state.bossHP===0){
+          pushLog('今日封印Boss 已被击溃 → 今日解封！');
+        }
+      } else {
+        if(t.done){ pushLog('该非紧急任务已提前完成'); return; }
+        t.done = true;
+        const pts = t.points;
+        state.todayPoints += pts;
+        state.weekPoints += pts;
+        pushLog(`提前完成：${t.title}，获得 ${pts} 积分`);
+      }
+      updateUI();
+    }
+
+    /* ======= 结算 / 夜袭 / 惩罚 ======= */
+    function endDay(){
+      // 若bossHP>0 => 次日先补昨日任务（无积分）: 逻辑上我们模拟为：把未完成紧急任务伤害保留到次日（即转移），并禁止日常积分清零
+      if(state.bossHP>0){
+        pushLog('今日未清除封印，次日需要先补昨日任务（无积分）');
+        // 产生惩罚：如果连续2天未补，周末时长-10% -> 这里记录一个惩罚触发标志（简化）
+        // 设定：若连续未清超过2次则加重惩罚
+        if(state._missCount===undefined) state._missCount=0; state._missCount++;
+        if(state._missCount>=2){ state.weekendPenaltyPct = Math.min(50, state.weekendPenaltyPct + 10); pushLog('连续未补触发惩罚：周末使用时长减少 10%'); }
+      } else {
+        state._missCount = 0;
+      }
+
+      // 日终积分清零（示例：今日积分清零，但周积分保留）
+      state.todayPoints = 0;
+      // 为示例：让所有当天任务重置为可做（模拟隔日新任务）
+      state.tasks.forEach(t=>{ t.done=false; });
+      // 重置bossHP为默认（示例下一个日子相同hp）
+      state.bossHP = dayConfig.hp;
+      state.todayCleared = 0;
+
+      pushLog('日终结算完成，进入次日。今日积分已结算入周积分（周积分保留）');
+      updateUI();
+    }
+
+    function nightRaid(){
+      // 模拟夜间惩罚：boss回血并阻断积分
+      const recoil = 12; state.bossHP = Math.min(dayConfig.hp, state.bossHP + recoil);
+      pushLog(`夜袭触发！封印Boss 回弹 +${recoil} HP`);
+      updateUI();
+    }
+
+    function applyPenalty(){
+      state.weekendPenaltyPct = Math.min(100, state.weekendPenaltyPct + 10);
+      pushLog(`已对周末使用时长应用惩罚：-${state.weekendPenaltyPct}%`);
+      updateUI();
+    }
+
+    function resetWeek(){
+      state.weekCleared=0; state.weekPoints=0; state.weekendPenaltyPct=0; state.todayPoints=0; state.todayCleared=0; state.bossHP=dayConfig.hp; state.tasks.forEach(t=>t.done=false);
+      pushLog('已重置周进度'); updateUI();
+    }
+
+    /* ======= 快捷模拟 ======= */
+    function simulateAdvance(){
+      state.todayPoints += 3; state.weekPoints += 3; pushLog('模拟：提前完成任务 +3 分'); updateUI();
+    }
+
+    /* ======= 绑定事件 ======= */
+    document.addEventListener('DOMContentLoaded',()=>{
+      renderTasks(); updateUI();
+      $('#endDayBtn').addEventListener('click',endDay);
+      $('#nightRaidBtn').addEventListener('click',nightRaid);
+      $('#resetBtn').addEventListener('click',resetWeek);
+      $('#simulateAdvance').addEventListener('click',simulateAdvance);
+      $('#applyPenalty').addEventListener('click',applyPenalty);
+    });
+
+  </script>
+</body>
+</html>
